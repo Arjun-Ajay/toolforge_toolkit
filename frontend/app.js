@@ -882,7 +882,216 @@
     }));
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") { closeDrawer(); closeSettings(); closeAdd(); }
+      if (e.key === "Escape") {
+        if (!$("#ctxLightbox").hidden) { $("#ctxLightbox").hidden = true; return; }
+        closeDrawer(); closeSettings(); closeAdd(); setHelpOpen(false);
+      }
+    });
+
+    initHelpGuide();
+  }
+
+  // ── Contextual Help Guide ──────────────────────────────
+  const HELP_GUIDES = {
+    ssh: {
+      title: "Configure SSH",
+      steps: [
+        { id: "ssh0", text: "Click Generate key first — Deployr creates your key pair and shows a public SSH key. Copy the generated key to use in the next steps." },
+        { id: "ssh1", img: "/static/guide/ssh-1-settings.jpg", text: "Open Toolforge Admin → Settings." },
+        { id: "ssh2", img: "/static/guide/ssh-2-keys-tab.jpg", text: "Click SSH keys in the sidebar." },
+        { id: "ssh3", img: "/static/guide/ssh-3-new-key.jpg", text: "Click New SSH key to expand the form." },
+        { id: "ssh4", img: "/static/guide/ssh-4-add-key.jpg", text: "Paste your copied public key & click Add SSH key." },
+        { id: "ssh5", text: "Enter your UNIX shell username, then click Test connection → Save.", action: { label: "Focus username", target: "cfgUsername" } },
+      ],
+    },
+    tool: {
+      title: "Add tool",
+      steps: [
+        { id: "t0", text: "Open Toolforge Admin, create an account if you don't have one, and log in.", link: { label: "Open Toolforge Admin", url: "https://toolsadmin.wikimedia.org/" } },
+        { id: "t1", img: "/static/guide/tool-1-create-btn.jpg", text: "Open the Tools tab and click Create new tool." },
+        { id: "t2", img: "/static/guide/tool-2-create-form.jpg", text: "Enter a unique Tool name, check This is a webservice, and click Create. Use the same name for Tool account when entering details here." },
+      ],
+    },
+  };
+
+  const helpState = { mode: null, activeIdx: 0 };
+
+  function setHelpOpen(open) {
+    const box = $("#ctxHelp");
+    if (!box) return;
+    box.hidden = !open;
+    const sshBtn = $("#sshHelpBtn");
+    const toolBtn = $("#toolHelpBtn");
+    if (sshBtn) sshBtn.setAttribute("aria-expanded", String(open && helpState.mode === "ssh"));
+    if (toolBtn) toolBtn.setAttribute("aria-expanded", String(open && helpState.mode === "tool"));
+  }
+
+  function updateHelpMeta() {
+    const guide = HELP_GUIDES[helpState.mode];
+    if (!guide) return;
+    const total = guide.steps.length;
+    $("#ctxHelpMeta").textContent = "Drag to move · Scroll steps";
+    $("#ctxHelpBadge").textContent = `${helpState.activeIdx + 1}/${total}`;
+    $("#ctxHelpBarFill").style.width = `${((helpState.activeIdx + 1) / total) * 100}%`;
+    $("#ctxPrev").disabled = helpState.activeIdx === 0;
+    $("#ctxNext").textContent = helpState.activeIdx === total - 1 ? "Done" : "Next ›";
+    $$(".ctx-dot").forEach((dot, i) => {
+      dot.classList.toggle("is-active", i === helpState.activeIdx);
+    });
+  }
+
+  function scrollToHelpStep(idx) {
+    const guide = HELP_GUIDES[helpState.mode];
+    if (!guide) return;
+    helpState.activeIdx = Math.max(0, Math.min(guide.steps.length - 1, idx));
+    const card = $(`#ctxHelpBody [data-step="${helpState.activeIdx}"]`);
+    if (card) $("#ctxHelpBody").scrollTo({ top: card.offsetTop - 8, behavior: "smooth" });
+    updateHelpMeta();
+  }
+
+  function openHelpLightbox(guide, idx) {
+    const step = guide.steps[idx];
+    $("#ctxLbTitle").textContent = `${guide.title} · ${idx + 1}/${guide.steps.length}`;
+    $("#ctxLbImg").src = step.img;
+    $("#ctxLbImg").alt = step.text;
+    $("#ctxLbCap").textContent = step.text;
+    $("#ctxLightbox").hidden = false;
+  }
+
+  function showHelpGuide(mode) {
+    const guide = HELP_GUIDES[mode];
+    if (!guide) return;
+    helpState.mode = mode;
+    helpState.activeIdx = 0;
+    $("#ctxHelpTitle").textContent = guide.title;
+    $("#ctxHelpFoot").hidden = false;
+
+    const body = $("#ctxHelpBody");
+    body.innerHTML = guide.steps.map((step, i) => {
+      const img = step.img ? `<button type="button" class="ctx-step__imgbtn" data-zoom="${i}" title="Click to zoom"><img src="${step.img}" alt="${escapeHtml(step.text)}" loading="lazy" /></button>` : "";
+      const act = step.action ? `<br><button type="button" class="ctx-step__action" data-act="${i}">${escapeHtml(step.action.label)}</button>` : "";
+      const lnk = step.link ? `<br><a class="ctx-step__action" href="${step.link.url}" target="_blank" rel="noopener">${escapeHtml(step.link.label)}</a>` : "";
+      return `<div class="ctx-step" data-step="${i}">` +
+        `<div class="ctx-step__text">${i + 1}. ${escapeHtml(step.text)}${lnk}${act}</div>` +
+        `${img}</div>`;
+    }).join("");
+
+    $("#ctxDots").innerHTML = guide.steps.map((_, i) => `<button type="button" class="ctx-dot" data-dot="${i}" aria-label="Step ${i + 1}"></button>`).join("");
+
+    $$("[data-zoom]", body).forEach((btn) => {
+      btn.addEventListener("click", () => openHelpLightbox(guide, Number(btn.dataset.zoom)));
+    });
+
+    $$("[data-act]", body).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = document.getElementById(guide.steps[Number(btn.dataset.act)].action.target);
+        if (!target) return;
+        target.focus();
+        target.classList.add("ctx-field-pulse");
+        setTimeout(() => target.classList.remove("ctx-field-pulse"), 1200);
+      });
+    });
+
+    $$("[data-dot]").forEach((dot) => {
+      dot.addEventListener("click", () => scrollToHelpStep(Number(dot.dataset.dot)));
+    });
+
+    body.scrollTop = 0;
+    updateHelpMeta();
+    setHelpOpen(true);
+  }
+
+  function makeHelpDraggable(box) {
+    const head = $(".ctx-help__head", box);
+    if (!head) return;
+
+    const clamp = (x, y) => {
+      const rect = box.getBoundingClientRect();
+      const maxX = Math.max(8, window.innerWidth - rect.width - 8);
+      const maxY = Math.max(8, window.innerHeight - rect.height - 8);
+      return [Math.min(Math.max(8, x), maxX), Math.min(Math.max(8, y), maxY)];
+    };
+
+    let drag = null;
+    head.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target.closest("button")) return;
+      const rect = box.getBoundingClientRect();
+      box.style.left = `${rect.left}px`;
+      box.style.top = `${rect.top}px`;
+      box.style.right = "auto";
+      box.style.bottom = "auto";
+      drag = { dx: e.clientX - rect.left, dy: e.clientY - rect.top };
+      box.classList.add("is-dragging");
+      head.setPointerCapture(e.pointerId);
+    });
+
+    head.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const [x, y] = clamp(e.clientX - drag.dx, e.clientY - drag.dy);
+      box.style.left = `${x}px`;
+      box.style.top = `${y}px`;
+    });
+
+    const stop = (e) => {
+      if (!drag) return;
+      drag = null;
+      box.classList.remove("is-dragging");
+      if (head.hasPointerCapture(e.pointerId)) head.releasePointerCapture(e.pointerId);
+    };
+    head.addEventListener("pointerup", stop);
+    head.addEventListener("pointercancel", stop);
+
+    window.addEventListener("resize", () => {
+      if (box.hidden || box.style.left === "") return;
+      const rect = box.getBoundingClientRect();
+      const [x, y] = clamp(rect.left, rect.top);
+      box.style.left = `${x}px`;
+      box.style.top = `${y}px`;
+    });
+  }
+
+  function initHelpGuide() {
+    const box = $("#ctxHelp");
+    if (!box) return;
+    makeHelpDraggable(box);
+    const body = $("#ctxHelpBody");
+    let scrollTimer;
+    body.addEventListener("scroll", () => {
+      if (!helpState.mode) return;
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => {
+        const marker = body.scrollTop + 40;
+        let idx = 0;
+        $$("[data-step]", body).forEach((card, i) => { if (card.offsetTop <= marker) idx = i; });
+        if (idx !== helpState.activeIdx) { helpState.activeIdx = idx; updateHelpMeta(); }
+      }, 30);
+    });
+
+    const toggleGuide = (mode) => {
+      const box = $("#ctxHelp");
+      if (!box.hidden && helpState.mode === mode) { setHelpOpen(false); return; }
+      showHelpGuide(mode);
+    };
+
+    const sshHelpBtn = $("#sshHelpBtn");
+    if (sshHelpBtn) sshHelpBtn.addEventListener("click", () => toggleGuide("ssh"));
+    const toolHelpBtn = $("#toolHelpBtn");
+    if (toolHelpBtn) toolHelpBtn.addEventListener("click", () => toggleGuide("tool"));
+
+    ["#settingsClose", "#settingsOverlay", "#addClose", "#addCancel", "#addOverlay"].forEach((sel) => {
+      const node = $(sel);
+      if (node) node.addEventListener("click", () => setHelpOpen(false));
+    });
+    $("#ctxHelpClose").addEventListener("click", () => setHelpOpen(false));
+    $("#ctxPrev").addEventListener("click", () => scrollToHelpStep(helpState.activeIdx - 1));
+    $("#ctxNext").addEventListener("click", () => {
+      const guide = HELP_GUIDES[helpState.mode];
+      if (guide && helpState.activeIdx < guide.steps.length - 1) scrollToHelpStep(helpState.activeIdx + 1);
+      else setHelpOpen(false);
+    });
+    $("#ctxLbClose").addEventListener("click", () => { $("#ctxLightbox").hidden = true; });
+    $("#ctxLightbox").addEventListener("click", (e) => {
+      if (e.target === $("#ctxLightbox")) $("#ctxLightbox").hidden = true;
     });
   }
 
