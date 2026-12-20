@@ -288,7 +288,12 @@
         <small class="hint">Your lowercase UNIX shell username from <a href="https://toolsadmin.wikimedia.org/profile/settings/accounts/" target="_blank" rel="noopener">toolsadmin.wikimedia.org</a> (not your Wiki display name).</small>
       </label>
       <label class="field">
-        <span class="field__label">SSH private key path</span>
+        <span class="field__label ctx-label-row">
+          <span>SSH private key path</span>
+          <button type="button" class="ctx-field-guide" id="sshHelpBtn" title="How to get and add your SSH key" aria-expanded="false" aria-controls="ctxHelp">
+            <span class="ctx-field-guide__icon">?</span> Guide
+          </button>
+        </span>
         <div class="inline">
           <input id="cfgSshKey" type="text" placeholder="~/.ssh/id_ed25519_toolforge" />
           <button type="button" class="btn" id="genSshKeyBtn">Generate key</button>
@@ -345,8 +350,15 @@
       <div id="addDetails" hidden>
         <div class="field-row">
           <label class="field"><span class="field__label">Name</span><input id="addName" type="text" /></label>
-          <label class="field"><span class="field__label">Tool account <small>tools.&lt;name&gt;</small></span><input
-              id="addTool" type="text" /></label>
+          <label class="field">
+            <span class="field__label ctx-label-row">
+              <span>Tool account <small>tools.&lt;name&gt;</small></span>
+              <button type="button" class="ctx-field-guide" id="toolHelpBtn" title="How to create and add a tool" aria-expanded="false" aria-controls="ctxHelp">
+                <span class="ctx-field-guide__icon">?</span> Guide
+              </button>
+            </span>
+            <input id="addTool" type="text" />
+          </label>
         </div>
         <div class="field-row">
           <label class="field"><span class="field__label">Default branch</span><input id="addBranch"
@@ -392,6 +404,38 @@
         <button class="btn btn--quiet" id="addCancel">Cancel</button>
         <button class="btn btn--primary" id="addSave" disabled>Add tool</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ───────── Contextual Help ───────── -->
+  <section class="ctx-help" id="ctxHelp" aria-label="Setup guide" hidden>
+    <div class="ctx-help__head">
+      <div>
+        <div class="ctx-help__title" id="ctxHelpTitle">Help</div>
+        <div class="ctx-help__meta" id="ctxHelpMeta"></div>
+      </div>
+      <div class="ctx-help__right">
+        <span class="ctx-help__badge" id="ctxHelpBadge">1/5</span>
+        <button type="button" class="ctx-help__close" id="ctxHelpClose" aria-label="Close help">&times;</button>
+      </div>
+    </div>
+    <div class="ctx-help__bar"><span id="ctxHelpBarFill"></span></div>
+    <div class="ctx-help__body" id="ctxHelpBody"></div>
+    <div class="ctx-help__foot" id="ctxHelpFoot" hidden>
+      <button type="button" class="ctx-help__nav" id="ctxPrev">&lsaquo; Prev</button>
+      <div class="ctx-dots" id="ctxDots"></div>
+      <button type="button" class="ctx-help__nav ctx-help__nav--primary" id="ctxNext">Next &rsaquo;</button>
+    </div>
+  </section>
+
+  <div class="ctx-lightbox" id="ctxLightbox" hidden>
+    <div class="ctx-lightbox__card">
+      <div class="ctx-lightbox__head">
+        <span id="ctxLbTitle"></span>
+        <button type="button" class="ctx-help__close" id="ctxLbClose" aria-label="Close">&times;</button>
+      </div>
+      <div class="ctx-lightbox__body"><img id="ctxLbImg" src="" alt="" /></div>
+      <div class="ctx-lightbox__cap" id="ctxLbCap"></div>
     </div>
   </div>
 
