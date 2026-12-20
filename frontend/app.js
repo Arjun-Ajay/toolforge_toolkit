@@ -375,6 +375,7 @@
     $("#drawerTitle").textContent = tool.name;
     $("#drawerSub").textContent = `${tool.repo} → tools.${tool.tool}`;
     fillConfigForm(tool);
+    refreshServerPrStatus(tool);
     switchTab(tab);
     setConsoleTitle(`${tool.tool} console`);
     $("#overlay").hidden = false;
@@ -418,7 +419,35 @@
     $("#scheduleField").hidden = f.component_type.value !== "scheduled";
     $("#yamlPreview").hidden = true;
     $("#yamlPreview").textContent = "";
-    $("#serverPrBtn").hidden = true;
+    const prBtn = $("#serverPrBtn");
+    prBtn.hidden = !tool.needs_server_pr;
+    if (!prBtn.hidden) {
+      const pkg = tool.server_package || "gunicorn";
+      prBtn.textContent = `Add ${pkg.charAt(0).toUpperCase() + pkg.slice(1)} PR`;
+    }
+  }
+
+  async function refreshServerPrStatus(tool) {
+    if (!tool?.git_url) return;
+    try {
+      const data = await api("/api/tools/server-pr-status", {
+        method: "POST",
+        body: {
+          git_url: tool.git_url,
+          runtime: tool.runtime || "python",
+          branch: tool.branch || "main",
+          port: Number(tool.port) || 8000,
+          entry_file: tool.entry_file || "",
+          app_var_name: tool.app_var_name || "",
+          start_command: tool.start_command || "",
+        },
+      });
+      tool.needs_server_pr = Boolean(data.needs_server_pr);
+      tool.server_package = data.server_package || "";
+      if (state.drawerToolId === tool.id) fillConfigForm(tool);
+    } catch (_) {
+      $("#serverPrBtn").hidden = true;
+    }
   }
 
   // ── Console ────────────────────────────────────────────
@@ -862,6 +891,7 @@
         }
       }
       $("#drawerSub").textContent = `${t.repo} → tools.${t.tool}`;
+      await refreshServerPrStatus(t);
       renderTools();
       toast("ok", "Configuration saved", `${t.name} updated.`);
     });
