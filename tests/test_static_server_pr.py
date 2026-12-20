@@ -1,10 +1,17 @@
 import unittest
 from unittest.mock import patch
 
+import db
 from services import components_service
 
 
 class StaticServerPrTests(unittest.TestCase):
+    def test_url_derivation_does_not_prefill_tool_account(self):
+        derived = db.derive_from_url(
+            "https://github.com/Arjun-Ajay/sample-static-html-deployment-testing.git"
+        )
+        self.assertEqual(derived["tool"], "")
+
     def test_html_runtime_alias_is_normalized(self):
         self.assertEqual(components_service.normalize_runtime("HTML"), "static")
         self.assertEqual(components_service.normalize_runtime("static-html"), "static")
